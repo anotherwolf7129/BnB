@@ -1,4 +1,5 @@
 import { AIDirector } from './ai/controller.js';
+import { Bgm, MENU_TRACK, trackForMap } from './audio/bgm.js';
 import { tierParams } from './ai/tiers.js';
 import { Keyboard } from './input.js';
 import { Renderer } from './render/renderer.js';
@@ -406,6 +407,7 @@ class Session {
 // ---------------------------------------------------------------------------
 
 const keyboard = new Keyboard();
+const bgm = new Bgm();
 let renderer: Renderer | null = null;
 let session: Session | null = null;
 let lastConfig: MatchConfig | null = null;
@@ -419,6 +421,7 @@ function startMatch(cfg: MatchConfig): void {
   if (!renderer) renderer = new Renderer(canvas);
   renderer.resize();
   lastConfig = cfg;
+  bgm.play(trackForMap(cfg.mapId));
   session = new Session(cfg, renderer, keyboard);
   session.start();
 }
@@ -428,9 +431,11 @@ function toMenu(): void {
   session = null;
   gameEl.classList.add('hidden');
   menuEl.classList.remove('hidden');
+  bgm.play(MENU_TRACK);
 }
 
 buildMenu();
+bgm.play(MENU_TRACK);
 $('startBtn').addEventListener('click', () => startMatch(buildConfig()));
 $('quitBtn').addEventListener('click', toMenu);
 $('menuBtn').addEventListener('click', toMenu);

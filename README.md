@@ -207,6 +207,16 @@ D through SS, from kills, saves, deaths, enemy tier and clear time — with the
 *more* shop items used, because that was a monetisation nudge. Here the
 incentive is inverted, so restraint scores better.
 
+### Music
+
+The original BGM plays from a public YouTube playlist through YouTube's own
+embedded player, so no audio is bundled in this repo. The setup screen plays
+*Room*, and each map plays its land's theme (the table is `MAP_BGM` in
+`src/audio/bgm.ts`). YouTube requires the player to stay visible, so it sits
+in a small dock in the bottom-right corner with an on/off toggle. Browsers
+block sound until you click or press a key, so music starts on your first
+interaction.
+
 ---
 
 ## Testing
@@ -279,7 +289,7 @@ Called out honestly rather than left to discover:
   modelled on the player (`landingDelay`), but no vehicle grants it yet.
 * **Second human player.** The keymap exists; the UI does not.
 * **Luxury / super character tiers**, deliberately.
-* Sound.
+* Sound effects. Music is in (see above), but balloons, pops and pickups are silent.
 
 ## Layout
 
@@ -292,6 +302,7 @@ src/sim/       headless simulation — no DOM, no rendering
 src/ai/        danger map, pathfinding, tier table, controller
 src/render/    procedural canvas renderer
   figures.ts   character figures, composed from CharacterLook descriptions
+src/audio/     background music, streamed via YouTube's embedded player
 src/input.ts   keyboard schemes
 src/main.ts    menu, game loop, HUD
 test/          headless simulation tests
