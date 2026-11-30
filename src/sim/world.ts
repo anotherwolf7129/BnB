@@ -882,9 +882,17 @@ export class World {
   }
 
   /**
-   * Damage resolves against the character's **logical** tile, not their
-   * drawn position. This is what lets a straddling player stand visually
-   * inside a jet and survive it.
+   * A jet only catches a character who is in it on **both** counts:
+   *
+   * 1. Their **logical** tile is covered. The logical tile lags behind the
+   *    drawn position, which is what lets a straddling player stand visually
+   *    inside a jet and survive it (걸치기).
+   * 2. At least half of their body is in the jet's lane. The box is smaller
+   *    than a tile, so "at least 50% inside" is exactly "the box centre is in
+   *    a covered tile". Without this, the logical-tile lag also works against
+   *    you: step most of the way out of a lane and you stay logically in it
+   *    until ~75% across, so a jet would catch you with only a sliver of your
+   *    body still tucked into its lane.
    */
   private applyJetDamage(): void {
     if (this.jets.length === 0) return;
@@ -895,6 +903,8 @@ export class World {
     for (const p of this.players) {
       const key = tileIndex(p.logicalTile.c, p.logicalTile.r);
       if (!hit.has(key)) continue;
+      const phys = tileOf(p.pos.x, p.pos.y);
+      if (!hit.has(tileIndex(phys.c, phys.r))) continue;
       if (p.state === PlayerState.ALIVE) {
         this.trapPlayer(p, hit.get(key)!);
       } else if (p.state === PlayerState.HEDGEHOG && p.hedgehogStun <= 0) {

@@ -66,6 +66,45 @@ describe('straddling', () => {
     expect(victim.state).toBe(PlayerState.TRAPPED);
   });
 
+  /**
+   * A jet catches you only if at least half of your body is in its lane. The
+   * logical tile lags ~75% of the way into a neighbouring tile, so without
+   * this a character who has stepped most of the way out of a lane would
+   * still be caught by a sliver.
+   */
+  function sideStepIntoJet(offsetIntoRowAbove: number) {
+    const world = makeWorld(2);
+    const victim = world.players[0];
+    const bomber = world.players[1];
+
+    // Victim is committed to row 2 (the jet's lane), then edges up toward row 1.
+    world.placeAt(victim, 6, 2);
+    victim.pos.y = 2 * TILE + offsetIntoRowAbove;
+
+    world.placeAt(bomber, 8, 2);
+    bomber.stats.range = 3;
+    const balloon = world.placeBalloon(bomber)!;
+    world.placeAt(bomber, 8, 11);
+    world.explode(balloon);
+    expect(world.jets[0].tiles.some((t) => t.c === 6 && t.r === 2)).toBe(true);
+
+    world.advance(0.1);
+    return victim;
+  }
+
+  it('spares a character with less than half their body in the jet lane', () => {
+    // Centre 2px above the row boundary: about 42% of the body is in row 2.
+    const victim = sideStepIntoJet(-2);
+    expect(victim.logicalTile.r).toBe(2); // still logically in the lane
+    expect(victim.state).toBe(PlayerState.ALIVE);
+  });
+
+  it('catches a character with at least half their body in the jet lane', () => {
+    // Centre 2px below the row boundary: about 58% of the body is in row 2.
+    const victim = sideStepIntoJet(2);
+    expect(victim.state).toBe(PlayerState.TRAPPED);
+  });
+
   it('picks items up by physical position even while straddling', () => {
     // Damage resolves on the logical tile, pickups on the physical one. That
     // asymmetry is what lets high-level players farm items from safety.
