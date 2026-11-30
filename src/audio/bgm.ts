@@ -287,6 +287,17 @@ export class Bgm {
     iframe.src = `https://www.youtube.com/embed/${first}?${params}`;
     this.slot.replaceWith(iframe);
 
+    // Clicking inside the player moves keyboard focus into YouTube's frame,
+    // after which arrow keys, Space and Ctrl stop reaching the game. Hand
+    // focus straight back to the page.
+    window.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (document.activeElement !== iframe) return;
+        this.toggleBtn.focus({ preventScroll: true });
+        this.toggleBtn.blur();
+      }, 0);
+    });
+
     this.player = new YT.Player(iframe, {
       events: {
         onReady: () => {

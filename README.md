@@ -33,7 +33,7 @@ No assets to fetch — every sprite is drawn procedurally to a canvas.
 | Arrow keys | Move |
 | Space | Place a water balloon |
 | 1–9 | Select an inventory slot |
-| Ctrl | Use the selected slot |
+| Ctrl or Option (Alt) | Use the selected slot. Option is there because on a Mac, Ctrl + an arrow key is a system shortcut. Trapped in a bubble, it reaches for your needle whichever slot is selected |
 
 The original's second couch-play scheme (R/D/F/G + LShift + LCtrl) is wired up
 in `src/input.ts` as `COUCH_P1_KEYS`, but nothing in the UI binds a second
