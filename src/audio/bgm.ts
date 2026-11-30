@@ -9,6 +9,10 @@
  * YouTube requires the embedded player to stay visible and at least
  * 200 x 200 px, so it lives in a small dock in the corner rather than being
  * hidden. Turning music off pauses it and folds the dock away.
+ *
+ * Music starts on page load. If the browser blocks sound before the first
+ * interaction, the track plays muted and unmutes on the first key press or
+ * click, which in practice is the Start button or an arrow key.
  */
 
 export type TrackKey =
@@ -103,6 +107,10 @@ interface YTPlayer {
   pauseVideo(): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   setVolume(v: number): void;
+  mute(): void;
+  unMute(): void;
+  isMuted(): boolean;
+  getPlayerState(): number;
 }
 interface YTNamespace {
   Player: new (
@@ -118,7 +126,7 @@ interface YTNamespace {
       };
     },
   ) => YTPlayer;
-  PlayerState: { ENDED: number };
+  PlayerState: { ENDED: number; PLAYING: number; BUFFERING: number };
 }
 declare global {
   interface Window {
@@ -175,6 +183,9 @@ export class Bgm {
   private player: YTPlayer | null = null;
   private ready = false;
   private starting = false;
+  /** Playing muted because the browser blocked sound; unmute on first input. */
+  private mutedForAutoplay = false;
+  private interacted = false;
 
   private readonly dock: HTMLElement;
   private readonly slot: HTMLElement;
@@ -197,15 +208,25 @@ export class Bgm {
     this.toggleBtn.addEventListener('click', () => this.setEnabled(!this.enabled));
     this.render();
 
-    // Browsers only allow sound after the person interacts with the page, so
-    // the player is created on the first click or key press.
+    // Start straight away. Browsers block *sound* until the person interacts
+    // with the page (a click or key press), but they do allow muted playback.
+    // So the player tries with sound first, falls back to muted if blocked,
+    // and unmutes on the first key press or click. If the browser has been
+    // set to allow autoplay for this site, no input is needed at all.
     const unlock = () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
-      if (this.enabled) void this.ensurePlayer();
+      window.removeEventListener('pointerdown', unlock, true);
+      window.removeEventListener('keydown', unlock, true);
+      this.interacted = true;
+      if (this.mutedForAutoplay && this.ready && this.enabled) {
+        this.mutedForAutoplay = false;
+        this.player!.unMute();
+        this.player!.playVideo();
+        this.render();
+      }
     };
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
+    window.addEventListener('pointerdown', unlock, true);
+    window.addEventListener('keydown', unlock, true);
+    if (this.enabled) void this.ensurePlayer();
   }
 
   /** Switch to a track. Re-requesting the track already playing is a no-op. */
@@ -252,8 +273,12 @@ export class Bgm {
         onReady: () => {
           this.ready = true;
           this.player!.setVolume(VOLUME);
-          if (this.enabled && this.current) this.player!.playVideo();
-          else this.player!.pauseVideo();
+          if (!this.enabled || !this.current) {
+            this.player!.pauseVideo();
+            return;
+          }
+          this.player!.playVideo();
+          if (!this.interacted) setTimeout(() => this.fallBackToMuted(YT), 1200);
         },
         onStateChange: (e) => {
           // Loop: every track in the original repeats until the scene changes.
@@ -266,9 +291,22 @@ export class Bgm {
     });
   }
 
+  /** If sound was blocked, keep the track going muted until the first input. */
+  private fallBackToMuted(YT: YTNamespace): void {
+    if (!this.player || this.interacted || !this.enabled) return;
+    const st = this.player.getPlayerState();
+    const playing = st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING;
+    if (playing && !this.player.isMuted()) return; // sound autoplay was allowed
+    this.mutedForAutoplay = true;
+    this.player.mute();
+    this.player.playVideo();
+    this.render();
+  }
+
   private render(): void {
     this.dock.classList.toggle('off', !this.enabled);
     this.toggleBtn.textContent = this.enabled ? 'Music: on' : 'Music: off';
-    this.titleEl.textContent = this.current ? `♪ ${TRACKS[this.current].title}` : '♪';
+    const title = this.current ? `♪ ${TRACKS[this.current].title}` : '♪';
+    this.titleEl.textContent = this.mutedForAutoplay ? `${title} (press any key)` : title;
   }
 }

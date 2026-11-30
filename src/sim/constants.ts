@@ -57,6 +57,26 @@ export function speedToPixelsPerSecond(speed: number): number {
  */
 export const COMMIT_EPSILON = 0.34 * TILE;
 
+/**
+ * Jet hits while straddling a boundary. Each value is the share of the
+ * character's body that must be inside a jet's lane for that jet to trap
+ * them. Damage is resolved from the body's position alone, not the logical
+ * tile, so the same rule applies whichever way you were moving.
+ *
+ * Up and down are deliberately lopsided, as in the original: edge even a
+ * sliver down out of a row and a jet in that row misses you, but a jet in
+ * the row below only catches you once you are well into it. Between the two
+ * is the safe band that 걸치기 lives in.
+ *
+ * [DESIGN] Tuned to how the original feels, not measured from it.
+ */
+/** A jet in the row **above** you hits only if this much of you is in it. */
+export const JET_HIT_SHARE_UPPER = 0.95;
+/** A jet in the row **below** you hits once this much of you is in it. */
+export const JET_HIT_SHARE_LOWER = 0.5;
+/** A jet in the column to either **side** hits once this much of you is in it. */
+export const JET_HIT_SHARE_SIDE = 0.5;
+
 /** [DESIGN] Half-extent of the character's collision box. Deliberately small. */
 export const CHAR_HALF = 0.32 * TILE;
 
