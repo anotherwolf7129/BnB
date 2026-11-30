@@ -116,13 +116,14 @@ interface YTNamespace {
   Player: new (
     el: HTMLElement,
     opts: {
-      width: number;
-      height: number;
+      width?: number;
+      height?: number;
       videoId?: string;
       playerVars?: Record<string, number | string>;
       events?: {
         onReady?: () => void;
         onStateChange?: (e: { data: number }) => void;
+        onError?: (e: { data: number }) => void;
       };
     },
   ) => YTPlayer;
@@ -264,11 +265,29 @@ export class Bgm {
       this.titleEl.textContent = 'Music unavailable';
       return;
     }
-    this.player = new YT.Player(this.slot, {
-      width: 200,
-      height: 200,
-      videoId: this.current ? TRACKS[this.current].id : undefined,
-      playerVars: { autoplay: 1, controls: 1, playsinline: 1, rel: 0 },
+    // Build the iframe ourselves rather than letting the API do it, so the
+    // request always carries this page's origin as the referrer. YouTube now
+    // refuses to start an embed without one ("Error 153: Video player
+    // configuration error"), which a strict Referrer-Policy on the host, or
+    // the API's own iframe, can otherwise leave out.
+    const iframe = document.createElement('iframe');
+    iframe.width = '200';
+    iframe.height = '200';
+    iframe.title = 'Background music';
+    iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    const first = TRACKS[this.current ?? MENU_TRACK].id;
+    const params = new URLSearchParams({
+      enablejsapi: '1',
+      autoplay: '1',
+      playsinline: '1',
+      rel: '0',
+      origin: window.location.origin,
+    });
+    iframe.src = `https://www.youtube.com/embed/${first}?${params}`;
+    this.slot.replaceWith(iframe);
+
+    this.player = new YT.Player(iframe, {
       events: {
         onReady: () => {
           this.ready = true;
@@ -279,6 +298,14 @@ export class Bgm {
           }
           this.player!.playVideo();
           if (!this.interacted) setTimeout(() => this.fallBackToMuted(YT), 1200);
+        },
+        onError: (e) => {
+          // 101/150: the uploader blocks embedding. 153: no referrer reached
+          // YouTube (e.g. the page was opened from a file:// path).
+          this.titleEl.textContent =
+            e.data === 153 && window.location.protocol === 'file:'
+              ? 'Music needs npm run dev'
+              : `Music error ${e.data}`;
         },
         onStateChange: (e) => {
           // Loop: every track in the original repeats until the scene changes.

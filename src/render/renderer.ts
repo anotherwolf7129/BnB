@@ -288,6 +288,7 @@ export class Renderer {
       ctx.save();
       ctx.globalAlpha = 0.35 + 0.6 * k;
       for (const t of j.tiles) {
+        if (t.absorbed) continue; // the block soaked this one up
         const cx = tileCenterX(t.c);
         const cy = tileCenterY(t.r);
         const horizontal = t.dir === 1 || t.dir === 3;

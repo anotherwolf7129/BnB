@@ -75,19 +75,78 @@ function leadingSolid(
   solid: SolidFn,
   half: number,
 ): { c: number; r: number } | null {
+  // The tile directly ahead of the one the centre is in, so a character
+  // stopped at their lane centre still reports what is blocking them.
   if (sx !== 0) {
-    const c = Math.floor((x + Math.sign(sx) * half) / TILE);
+    const c = Math.floor(x / TILE) + Math.sign(sx);
     const r0 = Math.floor((y - half) / TILE);
     const r1 = Math.floor((y + half) / TILE);
     for (let r = r0; r <= r1; r++) if (solid(c, r)) return { c, r };
   }
   if (sy !== 0) {
-    const r = Math.floor((y + Math.sign(sy) * half) / TILE);
+    const r = Math.floor(y / TILE) + Math.sign(sy);
     const c0 = Math.floor((x - half) / TILE);
     const c1 = Math.floor((x + half) / TILE);
     for (let c = c0; c <= c1; c++) if (solid(c, r)) return { c, r };
   }
   return null;
+}
+
+/**
+ * Is the tile directly ahead of the character's own tile solid, within the
+ * rows (or columns) their body spans? In the original you cannot lean into
+ * a blocked tile at all: walking at a block stops you dead at your own
+ * tile's centre, not with your body pressed up against it.
+ */
+function aheadSolid(
+  x: number,
+  y: number,
+  sx: number,
+  sy: number,
+  solid: SolidFn,
+  half: number,
+): boolean {
+  if (sx !== 0) {
+    const c = Math.floor(x / TILE) + Math.sign(sx);
+    const r0 = Math.floor((y - half) / TILE);
+    const r1 = Math.floor((y + half) / TILE);
+    for (let r = r0; r <= r1; r++) if (solid(c, r)) return true;
+  }
+  if (sy !== 0) {
+    const r = Math.floor(y / TILE) + Math.sign(sy);
+    const c0 = Math.floor((x - half) / TILE);
+    const c1 = Math.floor((x + half) / TILE);
+    for (let c = c0; c <= c1; c++) if (solid(c, r)) return true;
+  }
+  return false;
+}
+
+/**
+ * Advance along one axis from `from` by `step`, stopping at the centre of the
+ * current tile if the tile ahead is solid. Returns the new coordinate, or
+ * null if no progress is possible.
+ */
+function advanceAxis(
+  from: number,
+  step: number,
+  other: number,
+  horizontal: boolean,
+  solid: SolidFn,
+  half: number,
+): number | null {
+  const sx = horizontal ? Math.sign(step) : 0;
+  const sy = horizontal ? 0 : Math.sign(step);
+  const at = (v: number) => (horizontal ? [v, other] : [other, v]) as [number, number];
+  let to = from + step;
+  const [px, py] = at(from);
+  if (aheadSolid(px, py, sx, sy, solid, half)) {
+    const centre = (Math.floor(from / TILE) + 0.5) * TILE;
+    if (step > 0 ? from >= centre : from <= centre) return null;
+    to = step > 0 ? Math.min(to, centre) : Math.max(to, centre);
+  }
+  const [tx, ty] = at(to);
+  if (boxBlocked(tx, ty, solid, half)) return null;
+  return to;
 }
 
 export interface MoveResult {
@@ -118,13 +177,14 @@ export function moveWithCollision(
   const res: MoveResult = { moved: false, blocked: false, blockedC: -1, blockedR: -1 };
 
   if (dx !== 0) {
-    const nx = pos.x + dx;
-    if (!boxBlocked(nx, pos.y, solid, half)) {
+    const nx = advanceAxis(pos.x, dx, pos.y, true, solid, half);
+    if (nx !== null && nx !== pos.x) {
       pos.x = nx;
       res.moved = true;
-    } else {
+    }
+    if (nx === null) {
       res.blocked = true;
-      const t = leadingSolid(nx, pos.y, dx, 0, solid, half);
+      const t = leadingSolid(pos.x, pos.y, dx, 0, solid, half);
       if (t) {
         res.blockedC = t.c;
         res.blockedR = t.r;
@@ -133,7 +193,7 @@ export function moveWithCollision(
       const row = clamp(Math.floor(pos.y / TILE), 0, GRID_ROWS - 1);
       const targetY = tileCenterY(row);
       const delta = targetY - pos.y;
-      if (Math.abs(delta) > 0.5 && !boxBlocked(nx, targetY, solid, half)) {
+      if (Math.abs(delta) > 0.5 && !aheadSolid(pos.x, targetY, dx, 0, solid, half)) {
         const stepY = clamp(delta, -Math.abs(dx), Math.abs(dx));
         if (!boxBlocked(pos.x, pos.y + stepY, solid, half)) {
           pos.y += stepY;
@@ -144,13 +204,14 @@ export function moveWithCollision(
   }
 
   if (dy !== 0) {
-    const ny = pos.y + dy;
-    if (!boxBlocked(pos.x, ny, solid, half)) {
+    const ny = advanceAxis(pos.y, dy, pos.x, false, solid, half);
+    if (ny !== null && ny !== pos.y) {
       pos.y = ny;
       res.moved = true;
-    } else {
+    }
+    if (ny === null) {
       res.blocked = true;
-      const t = leadingSolid(pos.x, ny, 0, dy, solid, half);
+      const t = leadingSolid(pos.x, pos.y, 0, dy, solid, half);
       if (t) {
         res.blockedC = t.c;
         res.blockedR = t.r;
@@ -158,7 +219,7 @@ export function moveWithCollision(
       const col = clamp(Math.floor(pos.x / TILE), 0, GRID_COLS - 1);
       const targetX = tileCenterX(col);
       const delta = targetX - pos.x;
-      if (Math.abs(delta) > 0.5 && !boxBlocked(targetX, ny, solid, half)) {
+      if (Math.abs(delta) > 0.5 && !aheadSolid(targetX, pos.y, 0, dy, solid, half)) {
         const stepX = clamp(delta, -Math.abs(dy), Math.abs(dy));
         if (!boxBlocked(pos.x + stepX, pos.y, solid, half)) {
           pos.x += stepX;
@@ -185,24 +246,26 @@ export function moveWithCollision(
 export function commitLogicalTile(pos: Vec2, logical: { c: number; r: number }): boolean {
   const c = clamp(Math.floor(pos.x / TILE), 0, GRID_COLS - 1);
   const r = clamp(Math.floor(pos.y / TILE), 0, GRID_ROWS - 1);
-  if (c === logical.c && r === logical.r) return false;
+  let changed = false;
 
-  const dx = Math.abs(pos.x - tileCenterX(c));
-  const dy = Math.abs(pos.y - tileCenterY(r));
-  if (dx <= COMMIT_EPSILON && dy <= COMMIT_EPSILON) {
-    logical.c = c;
-    logical.r = r;
-    return true;
+  // Each axis commits on its own. Requiring both at once meant that sliding
+  // along a row boundary never committed the new *column* either, so the
+  // logical tile stuck behind and then jumped two tiles: balloons dropped
+  // while sliding landed out of line and stopped chaining.
+  if (c !== logical.c) {
+    // Safety valve: never drift more than one tile (spring hops, respawns).
+    if (Math.abs(pos.x - tileCenterX(c)) <= COMMIT_EPSILON || Math.abs(c - logical.c) > 1) {
+      logical.c = c;
+      changed = true;
+    }
   }
-
-  // Safety valve: never let the logical tile drift more than one tile away
-  // (can happen after a spring hop or a respawn).
-  if (Math.abs(c - logical.c) > 1 || Math.abs(r - logical.r) > 1) {
-    logical.c = c;
-    logical.r = r;
-    return true;
+  if (r !== logical.r) {
+    if (Math.abs(pos.y - tileCenterY(r)) <= COMMIT_EPSILON || Math.abs(r - logical.r) > 1) {
+      logical.r = r;
+      changed = true;
+    }
   }
-  return false;
+  return changed;
 }
 
 /** True when the character is sitting on a tile boundary rather than inside a tile. */
