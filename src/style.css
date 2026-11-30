@@ -418,3 +418,50 @@ canvas {
   margin-top: 4px;
   color: var(--accent-2);
 }
+
+/* --- music --------------------------------------------------------------- */
+
+/* YouTube requires its embedded player to stay visible at 200 x 200 or more. */
+.bgm-dock {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 50;
+  width: 212px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+}
+
+.bgm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.bgm-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bgm-toggle {
+  flex: none;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.bgm-player {
+  margin-top: 6px;
+  width: 200px;
+  height: 200px;
+}
+
+.bgm-dock.off .bgm-player {
+  display: none;
+}
