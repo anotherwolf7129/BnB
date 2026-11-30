@@ -1,6 +1,9 @@
 import {
   CHAR_HALF,
   COMMIT_EPSILON,
+  JET_HIT_SHARE_LOWER,
+  JET_HIT_SHARE_SIDE,
+  JET_HIT_SHARE_UPPER,
   GRID_COLS,
   GRID_ROWS,
   TILE,
@@ -207,4 +210,45 @@ export function isStraddling(pos: Vec2, logical: { c: number; r: number }): bool
   const c = clamp(Math.floor(pos.x / TILE), 0, GRID_COLS - 1);
   const r = clamp(Math.floor(pos.y / TILE), 0, GRID_ROWS - 1);
   return c !== logical.c || r !== logical.r;
+}
+
+/**
+ * The tiles whose jets can trap a character at `pos`.
+ *
+ * The box is smaller than a tile, so it spans at most two columns and two
+ * rows. On each axis we work out what share of the body sits in the second
+ * tile, then keep each tile only if the body clears that direction's
+ * threshold (see JET_HIT_SHARE_*). Sitting in the safe band between two rows
+ * yields no row at all, and so no tiles: no jet can reach you there.
+ */
+export function jetHitTiles(pos: Vec2, half = CHAR_HALF): { c: number; r: number }[] {
+  const cols = axisHits(pos.x, half, GRID_COLS, JET_HIT_SHARE_SIDE, JET_HIT_SHARE_SIDE);
+  const rows = axisHits(pos.y, half, GRID_ROWS, JET_HIT_SHARE_UPPER, JET_HIT_SHARE_LOWER);
+  const out: { c: number; r: number }[] = [];
+  for (const r of rows) for (const c of cols) out.push({ c, r });
+  return out;
+}
+
+/**
+ * One axis of jetHitTiles. `firstShare` is the share needed for the tile
+ * with the lower index (left / above), `secondShare` for the higher one.
+ */
+function axisHits(
+  centre: number,
+  half: number,
+  count: number,
+  firstShare: number,
+  secondShare: number,
+): number[] {
+  const lo = centre - half;
+  const hi = centre + half;
+  const a = Math.floor(lo / TILE);
+  const b = Math.floor(hi / TILE);
+  if (a === b || hi === b * TILE) return [clamp(a, 0, count - 1)];
+  // Straddling the boundary between tiles a and b = a + 1.
+  const inSecond = (hi - b * TILE) / (2 * half);
+  const out: number[] = [];
+  if (1 - inSecond >= firstShare && a >= 0) out.push(a);
+  if (inSecond >= secondShare && b < count) out.push(b);
+  return out;
 }

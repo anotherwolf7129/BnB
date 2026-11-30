@@ -50,12 +50,16 @@ This follows the spec's build order. Milestones 1–4 are done, plus most of the
 
 * **15 × 13 tile grid**, four tile kinds (soft, pushable heart blocks, hard
   scenery, spikes) plus a floor layer for items and traps.
-* **Straddling (걸치기)** — the single most important non-obvious mechanic. A
-  character's *logical* tile lags behind their drawn position, and hit
-  detection resolves against the logical tile. Park on a boundary line and you
-  can stand visually inside a water jet and survive it.
-  Pickups deliberately use the *physical* tile instead, which is what lets you
-  slide along boundaries farming items while staying safe from jets.
+* **Straddling (걸치기)** — the single most important non-obvious mechanic.
+  When you sit across a tile boundary, a jet only traps you if enough of your
+  body is in its lane, and the bar is lopsided. A jet in the row above needs
+  about 95% of you in it, so sliding just ~5% down out of a row dodges it. A
+  jet in the row below, or in a column to either side, needs half of you.
+  Between two rows that leaves a safe band where neither row's jet reaches
+  you. The thresholds are `JET_HIT_SHARE_*` in `src/sim/constants.ts`.
+  A separate *logical* tile, which lags behind your drawn position, still
+  decides where balloons are placed. Pickups use the tile under your centre,
+  which is what lets you slide along boundaries farming items.
 * **Balloons and jets** — fixed fuse, cross-shaped jet, one destructible block
   per direction, hard blocks stop the jet without breaking, and live balloons
   caught in a jet detonate immediately. Chain detonation is instant while

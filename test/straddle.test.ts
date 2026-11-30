@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { COMMIT_EPSILON, TILE, tileCenterX, tileCenterY } from '../src/sim/constants.js';
+import { CHAR_HALF, COMMIT_EPSILON, TILE, tileCenterX, tileCenterY } from '../src/sim/constants.js';
 import { commitLogicalTile, isStraddling } from '../src/sim/movement.js';
 import { PlayerState } from '../src/sim/types.js';
 import { makeWorld } from './helpers.js';
 
 /**
- * 걸치기 / 슬라이딩. The whole skill ceiling of the game rests on the logical
- * tile lagging behind the drawn position.
+ * 걸치기 / 슬라이딩. The logical tile lags behind the drawn position (which
+ * governs balloon placement), and jet hits use lopsided per-direction
+ * thresholds on the body's real position.
  */
 describe('straddling', () => {
   it('does not commit to a new tile until the character moves meaningfully into it', () => {
@@ -26,83 +27,93 @@ describe('straddling', () => {
     expect(isStraddling(pos, logical)).toBe(false);
   });
 
-  it('lets a straddling character stand visually inside a jet and survive it', () => {
-    const world = makeWorld(2);
-    const victim = world.players[0];
-    const bomber = world.players[1];
-
-    // Victim is physically in column 6 but has not committed to it.
-    world.placeAt(victim, 5, 2);
-    victim.pos.x = 6 * TILE + 2;
-    expect(isStraddling(victim.pos, victim.logicalTile)).toBe(true);
-
-    // A jet that covers column 6 but not column 5.
-    world.placeAt(bomber, 8, 2);
-    bomber.stats.range = 2;
-    const balloon = world.placeBalloon(bomber)!;
-    world.placeAt(bomber, 8, 11); // get the bomber clear of its own jet
-    world.explode(balloon);
-
-    const covered = world.jets[0].tiles.some((t) => t.c === 6 && t.r === 2);
-    expect(covered).toBe(true);
-
-    world.advance(0.1);
-    expect(victim.state).toBe(PlayerState.ALIVE);
-  });
-
-  it('hits the same character once they have committed to the covered tile', () => {
-    const world = makeWorld(2);
-    const victim = world.players[0];
-    const bomber = world.players[1];
-
-    world.placeAt(victim, 6, 2);
-    world.placeAt(bomber, 8, 2);
-    bomber.stats.range = 2;
-    const balloon = world.placeBalloon(bomber)!;
-    world.placeAt(bomber, 8, 11);
-    world.explode(balloon);
-
-    world.advance(0.1);
-    expect(victim.state).toBe(PlayerState.TRAPPED);
-  });
-
   /**
-   * A jet catches you only if at least half of your body is in its lane. The
-   * logical tile lags ~75% of the way into a neighbouring tile, so without
-   * this a character who has stepped most of the way out of a lane would
-   * still be caught by a sliver.
+   * Jet hits while straddling, from the body's actual position:
+   *   - a jet in the row above needs ~95% of you in it, so edging ~5% down
+   *     out of a row is enough to dodge it;
+   *   - a jet in the row below needs half of you in it;
+   *   - a jet in a side column needs half of you in it.
+   *
+   * `jetAcrossRow` fires a horizontal jet along row `row`; `jetDownColumn`
+   * fires a vertical one up column `col` (columns 4 and 5 are clear of the
+   * centre scenery). Row tests put the victim at column 6.
    */
-  function sideStepIntoJet(offsetIntoRowAbove: number) {
+  const BODY = 2 * CHAR_HALF;
+
+  function jetAcrossRow(row: number, victimY: number) {
     const world = makeWorld(2);
     const victim = world.players[0];
     const bomber = world.players[1];
-
-    // Victim is committed to row 2 (the jet's lane), then edges up toward row 1.
-    world.placeAt(victim, 6, 2);
-    victim.pos.y = 2 * TILE + offsetIntoRowAbove;
-
-    world.placeAt(bomber, 8, 2);
-    bomber.stats.range = 3;
+    world.placeAt(victim, 6, row);
+    victim.pos.y = victimY;
+    world.placeAt(bomber, 9, row);
+    bomber.stats.range = 4;
     const balloon = world.placeBalloon(bomber)!;
-    world.placeAt(bomber, 8, 11);
+    world.placeAt(bomber, 1, 11);
     world.explode(balloon);
-    expect(world.jets[0].tiles.some((t) => t.c === 6 && t.r === 2)).toBe(true);
-
+    expect(world.jets[0].tiles.some((t) => t.c === 6 && t.r === row)).toBe(true);
     world.advance(0.1);
     return victim;
   }
 
-  it('spares a character with less than half their body in the jet lane', () => {
-    // Centre 2px above the row boundary: about 42% of the body is in row 2.
-    const victim = sideStepIntoJet(-2);
-    expect(victim.logicalTile.r).toBe(2); // still logically in the lane
-    expect(victim.state).toBe(PlayerState.ALIVE);
+  function jetDownColumn(col: number, victimX: number) {
+    const world = makeWorld(2);
+    const victim = world.players[0];
+    const bomber = world.players[1];
+    world.placeAt(victim, col, 4);
+    victim.pos.x = victimX;
+    world.placeAt(bomber, col, 7);
+    bomber.stats.range = 4;
+    const balloon = world.placeBalloon(bomber)!;
+    world.placeAt(bomber, 13, 11);
+    world.explode(balloon);
+    expect(world.jets[0].tiles.some((t) => t.c === col && t.r === 4)).toBe(true);
+    world.advance(0.1);
+    return victim;
+  }
+
+  /** Centre y that puts `share` of the body below the boundary under `row`. */
+  const yWithShareBelow = (row: number, share: number) => (row + 1) * TILE - CHAR_HALF + share * BODY;
+  /** Centre x that puts `share` of the body right of the boundary after `col`. */
+  const xWithShareRight = (col: number, share: number) => (col + 1) * TILE - CHAR_HALF + share * BODY;
+
+  describe('a jet in the row above', () => {
+    it('misses once you have slid a little over 5% down out of it', () => {
+      expect(jetAcrossRow(2, yWithShareBelow(2, 0.08)).state).toBe(PlayerState.ALIVE);
+    });
+    it('still catches you with less than 5% of you out of it', () => {
+      expect(jetAcrossRow(2, yWithShareBelow(2, 0.03)).state).toBe(PlayerState.TRAPPED);
+    });
   });
 
-  it('catches a character with at least half their body in the jet lane', () => {
-    // Centre 2px below the row boundary: about 58% of the body is in row 2.
-    const victim = sideStepIntoJet(2);
-    expect(victim.state).toBe(PlayerState.TRAPPED);
+  describe('a jet in the row below', () => {
+    it('misses while less than half of you is in it', () => {
+      expect(jetAcrossRow(3, yWithShareBelow(2, 0.4)).state).toBe(PlayerState.ALIVE);
+    });
+    it('catches you once half of you is in it', () => {
+      expect(jetAcrossRow(3, yWithShareBelow(2, 0.55)).state).toBe(PlayerState.TRAPPED);
+    });
+  });
+
+  describe('a jet in a side column', () => {
+    it('misses while less than half of you is in it (either side)', () => {
+      expect(jetDownColumn(5, xWithShareRight(4, 0.45)).state).toBe(PlayerState.ALIVE);
+      expect(jetDownColumn(4, xWithShareRight(4, 0.55)).state).toBe(PlayerState.ALIVE);
+    });
+    it('catches you once half of you is in it (either side)', () => {
+      expect(jetDownColumn(5, xWithShareRight(4, 0.55)).state).toBe(PlayerState.TRAPPED);
+      expect(jetDownColumn(4, xWithShareRight(4, 0.45)).state).toBe(PlayerState.TRAPPED);
+    });
+  });
+
+  it('leaves a safe band between two rows where neither row\'s jet reaches you', () => {
+    const y = yWithShareBelow(2, 0.25);
+    expect(jetAcrossRow(2, y).state).toBe(PlayerState.ALIVE);
+    expect(jetAcrossRow(3, y).state).toBe(PlayerState.ALIVE);
+  });
+
+  it('hits a character standing squarely in a covered tile', () => {
+    expect(jetAcrossRow(2, tileCenterY(2)).state).toBe(PlayerState.TRAPPED);
   });
 
   it('picks items up by physical position even while straddling', () => {
