@@ -258,6 +258,11 @@ export interface JetTile {
   /** Which arm of the cross, for rendering. */
   dir: DirIndex | null;
   tip: boolean;
+  /**
+   * The jet ended here by breaking a block. The block soaks up the water, so
+   * this tile is not wet: walking into the freshly opened gap is safe.
+   */
+  absorbed?: boolean;
 }
 
 export interface Jet {

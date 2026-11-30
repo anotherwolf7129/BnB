@@ -60,8 +60,13 @@ This follows the spec's build order. Milestones 1–4 are done, plus most of the
   A separate *logical* tile, which lags behind your drawn position, still
   decides where balloons are placed. Pickups use the tile under your centre,
   which is what lets you slide along boundaries farming items.
+* **Blocks stop you at your lane centre.** Walk at a block (or a balloon, or
+  the map edge) and you stop dead in the middle of your own tile instead of
+  leaning into the block's lane.
 * **Balloons and jets** — fixed fuse, cross-shaped jet, one destructible block
-  per direction, hard blocks stop the jet without breaking, and live balloons
+  per direction (the block soaks up the water, so its tile is not wet and the
+  gap it leaves is safe to step into), hard blocks stop the jet without
+  breaking, and live balloons
   caught in a jet detonate immediately. Chain detonation is instant while
   independently placed balloons stagger, so a straight line (일자) is nearly
   unavoidable and a crooked line is easy to dodge. That asymmetry is a feature,

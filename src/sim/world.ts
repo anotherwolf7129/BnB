@@ -858,8 +858,11 @@ export class World {
         if (!inBounds(c, r)) break;
         const kind = this.tileAt(c, r);
         if (kind === TileKind.BLOCK_HARD) break;
+        if (isDestructible(kind)) {
+          out.push({ c, r, dir: di, tip: true, absorbed: true });
+          break;
+        }
         out.push({ c, r, dir: di, tip: i === range });
-        if (isDestructible(kind)) break;
       }
     }
     return out;
@@ -893,7 +896,7 @@ export class World {
     if (this.jets.length === 0) return;
     const hit = new Map<number, number>(); // tileIndex -> ownerId
     for (const j of this.jets) {
-      for (const t of j.tiles) hit.set(tileIndex(t.c, t.r), j.ownerId);
+      for (const t of j.tiles) if (!t.absorbed) hit.set(tileIndex(t.c, t.r), j.ownerId);
     }
     for (const p of this.players) {
       let key = -1;

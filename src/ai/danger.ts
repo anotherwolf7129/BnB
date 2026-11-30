@@ -87,7 +87,7 @@ export function buildDangerMap(world: World, opts: DangerOptions): Float32Array 
 
   // A jet already on the field is lethal right now.
   for (const j of world.jets) {
-    for (const t of j.tiles) danger[tileIndex(t.c, t.r)] = 0;
+    for (const t of j.tiles) if (!t.absorbed) danger[tileIndex(t.c, t.r)] = 0;
   }
 
   return danger;

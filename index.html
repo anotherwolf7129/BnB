@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- YouTube embeds fail with Error 153 unless a referrer is sent. -->
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>BnB — a Crazy Arcade recreation</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
