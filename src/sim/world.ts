@@ -526,10 +526,15 @@ export class World {
     this.rideConveyor(p, solid);
     commitLogicalTile(p.pos, p.logicalTile);
 
-    // 바늘 is the only item usable from inside a bubble.
-    if (p.input.use && !p.prevInput.use) {
-      const item = p.slots[p.selectedSlot];
-      if (item === ItemId.NEEDLE) this.useSelectedItem(p);
+    // 바늘 is the only item usable from inside a bubble, so the use key
+    // reaches for it whichever slot happens to be selected.
+    if (p.input.use && !p.prevInput.use && (p.inventory.get(ItemId.NEEDLE) ?? 0) > 0) {
+      this.refreshSlots(p);
+      const i = p.slots.indexOf(ItemId.NEEDLE);
+      if (i >= 0) {
+        p.selectedSlot = i;
+        this.useSelectedItem(p);
+      }
     }
 
     if (p.trappedFor >= p.drownTime) {

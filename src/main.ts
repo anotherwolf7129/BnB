@@ -4,6 +4,7 @@ import { tierParams } from './ai/tiers.js';
 import { Keyboard } from './input.js';
 import { Renderer } from './render/renderer.js';
 import { drawFigure } from './render/figures.js';
+import { itemIconSvg } from './render/itemIcons.js';
 import {
   CHARACTERS,
   getCharacter,
@@ -282,6 +283,12 @@ class Session {
           this.renderer.pushFloat(p.pos.x, p.pos.y - 30, itemDef(e.item).ko, itemDef(e.item).color);
           break;
         }
+        case 'useItem': {
+          if (e.playerId !== 0) break;
+          const p = this.world.players[0];
+          this.renderer.pushFloat(p.pos.x, p.pos.y - 30, itemDef(e.item).ko, itemDef(e.item).color);
+          break;
+        }
         case 'itemPlane':
           this.showBanner(`Item plane — ${e.drops} dropped`);
           break;
@@ -322,8 +329,9 @@ class Session {
       scorelineEl.appendChild(el);
     }
 
+    // Only your own card: other players' stats and items are noise.
     hudEl.innerHTML = '';
-    for (const p of w.players) {
+    for (const p of [w.players[0]]) {
       const ch = getCharacter(p.characterId);
       const card = document.createElement('div');
       card.className = 'card' + (p.state === PlayerState.DEAD ? ' dead' : '');
@@ -335,7 +343,7 @@ class Session {
           const d = itemDef(id);
           const n = p.inventory.get(id) ?? 0;
           const active = i === p.selectedSlot ? ' active' : '';
-          return `<span class="slot${active}"><span class="n">${i + 1}</span> ${d.ko} ×${n}</span>`;
+          return `<span class="slot${active}" title="${d.ko} ${d.en}: ${d.desc}">${itemIconSvg(id, d.color, 34)}<span class="n">${i + 1}</span><span class="count">${n}</span></span>`;
         })
         .join('');
 

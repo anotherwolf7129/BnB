@@ -1,3 +1,4 @@
+import { itemIconImage } from './itemIcons.js';
 import {
   FUSE_SECONDS,
   FUSE_SWELL_SECONDS,
@@ -213,9 +214,15 @@ export class Renderer {
             if (!g.item) break;
             const def = itemDef(g.item);
             const bob = Math.sin(world.time * 4 + c + r) * 1.6;
+            const icon = itemIconImage(g.item, def.color);
             ctx.save();
             ctx.shadowColor = 'rgba(0,0,0,0.35)';
             ctx.shadowBlur = 6;
+            if (icon) {
+              ctx.drawImage(icon, cx - 14, cy - 14 + bob, 28, 28);
+              ctx.restore();
+              break;
+            }
             ctx.fillStyle = def.color;
             roundRect(ctx, cx - 13, cy - 13 + bob, 26, 26, 7);
             ctx.fill();

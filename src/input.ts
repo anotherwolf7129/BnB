@@ -26,7 +26,9 @@ export const ARROW_KEYS: KeyMap = {
   left: ['ArrowLeft'],
   right: ['ArrowRight'],
   place: ['Space'],
-  use: ['ControlLeft', 'ControlRight'],
+  // Option works too: on a Mac, Ctrl + an arrow key is a system shortcut
+  // (switching desktops), so Ctrl often never reaches the page mid-move.
+  use: ['ControlLeft', 'ControlRight', 'AltLeft', 'AltRight'],
   slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'],
 };
 
@@ -48,19 +50,30 @@ const SWALLOW = new Set([
   'Space',
   'ControlLeft',
   'ControlRight',
+  'AltLeft',
+  'AltRight',
   'ShiftLeft',
 ]);
 
 export class Keyboard {
   private down = new Set<string>();
+  /**
+   * Keys pressed since the last read. A quick tap can go down and up between
+   * two simulation ticks; without this it would never be seen at all.
+   */
+  private tapped = new Set<string>();
   private onKeyDown = (e: KeyboardEvent) => {
+    if (!e.repeat) this.tapped.add(e.code);
     this.down.add(e.code);
     if (SWALLOW.has(e.code)) e.preventDefault();
   };
   private onKeyUp = (e: KeyboardEvent) => {
     this.down.delete(e.code);
   };
-  private onBlur = () => this.down.clear();
+  private onBlur = () => {
+    this.down.clear();
+    this.tapped.clear();
+  };
 
   constructor() {
     window.addEventListener('keydown', this.onKeyDown);
@@ -75,7 +88,7 @@ export class Keyboard {
   }
 
   isDown(codes: string[]): boolean {
-    for (const c of codes) if (this.down.has(c)) return true;
+    for (const c of codes) if (this.down.has(c) || this.tapped.has(c)) return true;
     return false;
   }
 
@@ -89,10 +102,11 @@ export class Keyboard {
     p.input.use = this.isDown(map.use);
     p.input.selectSlot = -1;
     for (let i = 0; i < map.slots.length; i++) {
-      if (this.down.has(map.slots[i])) {
+      if (this.down.has(map.slots[i]) || this.tapped.has(map.slots[i])) {
         p.input.selectSlot = i;
         break;
       }
     }
+    this.tapped.clear();
   }
 }
